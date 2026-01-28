@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SPACE INVADERS • Захист Землі</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        :root {
+            --neon-cyan: #00ffff;
+            --neon-magenta: #ff00ff;
+            --neon-yellow: #ffff00;
+            --neon-green: #00ff00;
+            --neon-red: #ff0040;
+            --deep-space: #0a0015;
+            --void-purple: #1a0033;
+        }
+        
+        body {
+            font-family: 'Orbitron', monospace;
+            background: radial-gradient(ellipse at center, var(--void-purple) 0%, var(--deep-space) 100%);
+            color: var(--neon-cyan);
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        
+        /* Animated starfield background */
+        .starfield {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            z-index: 0;
+        }
+        
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle linear infinite;
+        }
+        
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.2; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.5); }
+        }
+        
+        /* Scanlines effect */
+        .scanlines {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.15),
+                rgba(0, 0, 0, 0.15) 1px,
+                transparent 1px,
+                transparent 2px
+            );
+            pointer-events: none;
+            z-index: 100;
+            animation: scan 8s linear infinite;
+        }
+        
+        @keyframes scan {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(10px); }
+        }
+        
+        .game-container {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+        
+        .header {
+            text-align: center;
+            animation: glowPulse 2s ease-in-out infinite;
+        }
+        
+        .title {
+            font-size: 3.5rem;
+            font-weight: 900;
+            letter-spacing: 0.3em;
+            text-shadow: 
+                0 0 10px var(--neon-cyan),
+                0 0 20px var(--neon-cyan),
+                0 0 30px var(--neon-cyan),
+                0 0 40px var(--neon-magenta);
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, var(--neon-cyan), var(--neon-magenta), var(--neon-yellow));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .subtitle {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 1rem;
+            letter-spacing: 0.5em;
+            color: var(--neon-yellow);
+            text-shadow: 0 0 10px var(--neon-yellow);
+        }
+        
+        @keyframes glowPulse {
+            0%, 100% { filter: brightness(1); }
+            50% { filter: brightness(1.3); }
+        }
+        
+        .stats {
+            display: flex;
+            gap: 50px;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 1.2rem;
+            padding: 15px 40px;
+            background: rgba(0, 255, 255, 0.05);
+            border: 2px solid var(--neon-cyan);
+            border-radius: 10px;
+            box-shadow: 
+                0 0 20px rgba(0, 255, 255, 0.3),
+                inset 0 0 20px rgba(0, 255, 255, 0.1);
+        }
+        
+        .stat {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .stat-label {
+            color: var(--neon-green);
+            text-shadow: 0 0 10px var(--neon-green);
+        }
+        
+        .stat-value {
+            color: var(--neon-yellow);
+            text-shadow: 0 0 10px var(--neon-yellow);
+            font-weight: 700;
+            min-width: 80px;
+        }
+        
+        canvas {
+            border: 3px solid var(--neon-magenta);
+            border-radius: 10px;
+            box-shadow: 
+                0 0 30px rgba(255, 0, 255, 0.5),
+                0 0 60px rgba(255, 0, 255, 0.3),
+                inset 0 0 30px rgba(255, 0, 255, 0.1);
+            background: rgba(0, 0, 0, 0.3);
+            cursor: crosshair;
+        }
+        
+        .game-over-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(10, 0, 21, 0.95);
+            border: 3px solid var(--neon-red);
+            border-radius: 20px;
+            padding: 50px;
+            text-align: center;
+            box-shadow: 
+                0 0 50px rgba(255, 0, 64, 0.5),
+                inset 0 0 30px rgba(255, 0, 64, 0.2);
+            z-index: 50;
+            display: none;
+            animation: gameOverAppear 0.5s ease-out;
+        }
+        
+        @keyframes gameOverAppear {
+            0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+        
+        .game-over-title {
+            font-size: 4rem;
+            font-weight: 900;
+            color: var(--neon-red);
+            text-shadow: 
+                0 0 20px var(--neon-red),
+                0 0 40px var(--neon-red);
+            margin-bottom: 20px;
+            animation: glitch 0.5s infinite;
+        }
+        
+        @keyframes glitch {
+            0%, 100% { text-shadow: 0 0 20px var(--neon-red); }
+            25% { text-shadow: -5px 0 20px var(--neon-cyan); }
+            50% { text-shadow: 5px 0 20px var(--neon-magenta); }
+            75% { text-shadow: -5px 0 20px var(--neon-yellow); }
+        }
+        
+        .final-score {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 1.5rem;
+            color: var(--neon-yellow);
+            margin: 20px 0;
+        }
+        
+        .restart-button {
+            font-family: 'Orbitron', monospace;
+            font-size: 1.3rem;
+            font-weight: 700;
+            padding: 15px 40px;
+            background: transparent;
+            color: var(--neon-green);
+            border: 2px solid var(--neon-green);
+            border-radius: 10px;
+            cursor: pointer;
+            text-shadow: 0 0 10px var(--neon-green);
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.3);
+            transition: all 0.3s ease;
+            margin-top: 20px;
+        }
+        
+        .restart-button:hover {
+            background: var(--neon-green);
+            color: var(--deep-space);
+            text-shadow: none;
+            box-shadow: 0 0 40px rgba(0, 255, 0, 0.6);
+            transform: scale(1.05);
+        }
+        
+        .controls {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.9rem;
+            color: var(--neon-cyan);
+            text-align: center;
+            margin-top: 15px;
+            opacity: 0.7;
+        }
+        
+        .controls kbd {
+            display: inline-block;
+            padding: 3px 8px;
+            background: rgba(0, 255, 255, 0.1);
+            border: 1px solid var(--neon-cyan);
+            border-radius: 3px;
+            margin: 0 3px;
+            font-family: 'Orbitron', monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="starfield" id="starfield"></div>
+    <div class="scanlines"></div>
+    
+    <div class="game-container">
+        <div class="header">
+            <h1 class="title">SPACE INVADERS</h1>
+            <p class="subtitle">ЗАХИСТ ЗЕМЛІ</p>
+        </div>
+        
+        <div class="stats">
+            <div class="stat">
+                <span class="stat-label">РАХУНОК:</span>
+                <span class="stat-value" id="score">0</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">РЕКОРД:</span>
+                <span class="stat-value" id="highScore">0</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">ЖИТТЯ:</span>
+                <span class="stat-value" id="lives">3</span>
+            </div>
+        </div>
+        
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        
+        <div class="controls">
+            <kbd>←</kbd> <kbd>→</kbd> або <kbd>A</kbd> <kbd>D</kbd> — Рух | 
+            <kbd>SPACE</kbd> — Постріл | 
+            <kbd>ENTER</kbd> — Рестарт
+        </div>
+        
+        <div class="game-over-overlay" id="gameOverOverlay">
+            <div class="game-over-title">GAME OVER</div>
+            <div class="final-score">
+                ФІНАЛЬНИЙ РАХУНОК: <span id="finalScore">0</span>
+            </div>
+            <div class="final-score" style="font-size: 1rem; opacity: 0.8;">
+                РЕКОРД: <span id="finalHighScore">0</span>
+            </div>
+            <button class="restart-button" onclick="restartGame()">
+                ▶ ГРАТИ ЗНОВУ
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Game constants
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        const PLAYER_WIDTH = 40;
+        const PLAYER_HEIGHT = 30;
+        const PLAYER_SPEED = 5;
+        const BULLET_WIDTH = 4;
+        const BULLET_HEIGHT = 15;
+        const BULLET_SPEED = 7;
+        const ALIEN_WIDTH = 35;
+        const ALIEN_HEIGHT = 30;
+        const ALIEN_ROWS = 5;
+        const ALIEN_COLS = 10;
+        const ALIEN_SPACING_X = 60;
+        const ALIEN_SPACING_Y = 50;
+        const ALIEN_START_Y = 50;
+        const ALIEN_MOVE_SPEED = 1;
+        const ALIEN_DROP_DISTANCE = 20;
+        const ALIEN_SHOOT_CHANCE = 0.001;
+        
+        // Game state
+        let player = {
+            x: canvas.width / 2 - PLAYER_WIDTH / 2,
+            y: canvas.height - 60,
+            width: PLAYER_WIDTH,
+            height: PLAYER_HEIGHT,
+            speed: PLAYER_SPEED
+        };
+        
+        let keys = {};
+        let bullets = [];
+        let alienBullets = [];
+        let aliens = [];
+        let particles = [];
+        let score = 0;
+        let lives = 3;
+        let highScore = localStorage.getItem('spaceInvadersHighScore') || 0;
+        let gameOver = false;
+        let alienDirection = 1;
+        let alienMoveTimer = 0;
+        let alienMoveInterval = 30;
+        let lastShotTime = 0;
+        const SHOOT_COOLDOWN = 300;
+        
+        // Audio context for sound effects
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        
+        // Sound effects using Web Audio API
+        function playSound(type) {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            switch(type) {
+                case 'shoot':
+                    oscillator.frequency.value = 440;
+                    oscillator.type = 'square';
+                    gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+                    oscillator.start(audioContext.currentTime);
+                    oscillator.stop(audioContext.currentTime + 0.1);
+                    break;
+                case 'explosion':
+                    oscillator.frequency.value = 100;
+                    oscillator.type = 'sawtooth';
+                    gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.2);
+                    oscillator.start(audioContext.currentTime);
+                    oscillator.stop(audioContext.currentTime + 0.2);
+                    break;
+                case 'hit':
+                    oscillator.frequency.value = 200;
+                    oscillator.type = 'triangle';
+                    gainNode.gain.setValueAtTime(0.15, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.15);
+                    oscillator.start(audioContext.currentTime);
+                    oscillator.stop(audioContext.currentTime + 0.15);
+                    break;
+            }
+        }
+        
+        // Initialize starfield
+        function createStarfield() {
+            const starfield = document.getElementById('starfield');
+            for (let i = 0; i < 100; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                star.style.width = (Math.random() * 2 + 1) + 'px';
+                star.style.height = star.style.width;
+                star.style.animationDuration = (Math.random() * 3 + 2) + 's';
+                star.style.animationDelay = Math.random() * 2 + 's';
+                starfield.appendChild(star);
+            }
+        }
+        
+        // Initialize aliens
+        function initAliens() {
+            aliens = [];
+            const startX = (canvas.width - (ALIEN_COLS * ALIEN_SPACING_X)) / 2;
+            for (let row = 0; row < ALIEN_ROWS; row++) {
+                for (let col = 0; col < ALIEN_COLS; col++) {
+                    aliens.push({
+                        x: startX + col * ALIEN_SPACING_X,
+                        y: ALIEN_START_Y + row * ALIEN_SPACING_Y,
+                        width: ALIEN_WIDTH,
+                        height: ALIEN_HEIGHT,
+                        row: row
+                    });
+                }
+            }
+        }
+        
+        // Initialize game
+        function init() {
+            createStarfield();
+            initAliens();
+            document.getElementById('highScore').textContent = highScore;
+            updateUI();
+        }
+        
+        // Keyboard controls
+        document.addEventListener('keydown', (e) => {
+            keys[e.key.toLowerCase()] = true;
+            
+            if (e.key === ' ' && !gameOver) {
+                e.preventDefault();
+                shoot();
+            }
+            
+            if (e.key === 'Enter' && gameOver) {
+                restartGame();
+            }
+        });
+        
+        document.addEventListener('keyup', (e) => {
+            keys[e.key.toLowerCase()] = false;
+        });
+        
+        // Shooting
+        function shoot() {
+            const currentTime = Date.now();
+            if (currentTime - lastShotTime < SHOOT_COOLDOWN) return;
+            
+            bullets.push({
+                x: player.x + player.width / 2 - BULLET_WIDTH / 2,
+                y: player.y,
+                width: BULLET_WIDTH,
+                height: BULLET_HEIGHT,
+                speed: BULLET_SPEED
+            });
+            playSound('shoot');
+            lastShotTime = currentTime;
+        }
+        
+        // Alien shooting
+        function alienShoot() {
+            if (aliens.length === 0) return;
+            
+            aliens.forEach(alien => {
+                if (Math.random() < ALIEN_SHOOT_CHANCE) {
+                    alienBullets.push({
+                        x: alien.x + alien.width / 2 - BULLET_WIDTH / 2,
+                        y: alien.y + alien.height,
+                        width: BULLET_WIDTH,
+                        height: BULLET_HEIGHT,
+                        speed: BULLET_SPEED * 0.6
+                    });
+                }
+            });
+        }
+        
+        // Create explosion particles
+        function createExplosion(x, y, color) {
+            for (let i = 0; i < 20; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 6,
+                    vy: (Math.random() - 0.5) * 6,
+                    life: 60,
+                    color: color
+                });
+            }
+        }
+        
+        // Update game state
+        function update() {
+            if (gameOver) return;
+            
+            // Move player
+            if ((keys['arrowleft'] || keys['a']) && player.x > 0) {
+                player.x -= player.speed;
+            }
+            if ((keys['arrowright'] || keys['d']) && player.x < canvas.width - player.width) {
+                player.x += player.speed;
+            }
+            
+            // Move bullets
+            bullets = bullets.filter(bullet => {
+                bullet.y -= bullet.speed;
+                return bullet.y > -bullet.height;
+            });
+            
+            // Move alien bullets
+            alienBullets = alienBullets.filter(bullet => {
+                bullet.y += bullet.speed;
+                return bullet.y < canvas.height;
+            });
+            
+            // Move aliens
+            alienMoveTimer++;
+            if (alienMoveTimer >= alienMoveInterval) {
+                alienMoveTimer = 0;
+                
+                let shouldDrop = false;
+                aliens.forEach(alien => {
+                    alien.x += alienDirection * ALIEN_MOVE_SPEED;
+                    if (alien.x <= 0 || alien.x >= canvas.width - alien.width) {
+                        shouldDrop = true;
+                    }
+                });
+                
+                if (shouldDrop) {
+                    alienDirection *= -1;
+                    aliens.forEach(alien => {
+                        alien.y += ALIEN_DROP_DISTANCE;
+                    });
+                }
+                
+                // Speed up as fewer aliens remain
+                alienMoveInterval = Math.max(10, 30 - (ALIEN_ROWS * ALIEN_COLS - aliens.length) * 0.5);
+            }
+            
+            // Alien shooting
+            alienShoot();
+            
+            // Check bullet collisions with aliens
+            bullets.forEach((bullet, bulletIndex) => {
+                aliens.forEach((alien, alienIndex) => {
+                    if (bullet.x < alien.x + alien.width &&
+                        bullet.x + bullet.width > alien.x &&
+                        bullet.y < alien.y + alien.height &&
+                        bullet.y + bullet.height > alien.y) {
+                        bullets.splice(bulletIndex, 1);
+                        aliens.splice(alienIndex, 1);
+                        score += (5 - alien.row) * 10;
+                        createExplosion(alien.x + alien.width / 2, alien.y + alien.height / 2, '#ff0040');
+                        playSound('explosion');
+                        updateUI();
+                    }
+                });
+            });
+            
+            // Check alien bullet collisions with player
+            alienBullets.forEach((bullet, bulletIndex) => {
+                if (bullet.x < player.x + player.width &&
+                    bullet.x + bullet.width > player.x &&
+                    bullet.y < player.y + player.height &&
+                    bullet.y + bullet.height > player.y) {
+                    alienBullets.splice(bulletIndex, 1);
+                    lives--;
+                    createExplosion(player.x + player.width / 2, player.y + player.height / 2, '#00ff00');
+                    playSound('hit');
+                    updateUI();
+                    
+                    if (lives <= 0) {
+                        endGame();
+                    }
+                }
+            });
+            
+            // Check if aliens reached bottom
+            aliens.forEach(alien => {
+                if (alien.y + alien.height >= player.y) {
+                    endGame();
+                }
+            });
+            
+            // Update particles
+            particles = particles.filter(particle => {
+                particle.x += particle.vx;
+                particle.y += particle.vy;
+                particle.life--;
+                return particle.life > 0;
+            });
+            
+            // Check win condition
+            if (aliens.length === 0) {
+                initAliens();
+                alienMoveInterval = Math.max(15, alienMoveInterval - 5);
+            }
+        }
+        
+        // Draw game
+        function draw() {
+            // Clear canvas
+            ctx.fillStyle = 'rgba(10, 0, 21, 0.3)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw player
+            ctx.save();
+            ctx.fillStyle = '#00ff00';
+            ctx.shadowColor = '#00ff00';
+            ctx.shadowBlur = 15;
+            
+            // Player ship shape
+            ctx.beginPath();
+            ctx.moveTo(player.x + player.width / 2, player.y);
+            ctx.lineTo(player.x, player.y + player.height);
+            ctx.lineTo(player.x + player.width, player.y + player.height);
+            ctx.closePath();
+            ctx.fill();
+            
+            // Cockpit
+            ctx.fillStyle = '#00ffff';
+            ctx.beginPath();
+            ctx.arc(player.x + player.width / 2, player.y + player.height / 2, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            
+            // Draw bullets
+            ctx.fillStyle = '#ffff00';
+            ctx.shadowColor = '#ffff00';
+            ctx.shadowBlur = 10;
+            bullets.forEach(bullet => {
+                ctx.fillRect(bullet.x, bullet.y, bullet.width, bullet.height);
+            });
+            
+            // Draw alien bullets
+            ctx.fillStyle = '#ff0040';
+            ctx.shadowColor = '#ff0040';
+            ctx.shadowBlur = 10;
+            alienBullets.forEach(bullet => {
+                ctx.fillRect(bullet.x, bullet.y, bullet.width, bullet.height);
+            });
+            
+            // Draw aliens
+            aliens.forEach(alien => {
+                ctx.save();
+                ctx.fillStyle = '#ff0040';
+                ctx.shadowColor = '#ff0040';
+                ctx.shadowBlur = 15;
+                
+                // Alien body
+                ctx.fillRect(alien.x + 5, alien.y + 10, alien.width - 10, alien.height - 10);
+                
+                // Alien eyes
+                ctx.fillStyle = '#00ffff';
+                ctx.fillRect(alien.x + 10, alien.y + 15, 5, 5);
+                ctx.fillRect(alien.x + alien.width - 15, alien.y + 15, 5, 5);
+                
+                // Alien antennas
+                ctx.strokeStyle = '#ff0040';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(alien.x + 10, alien.y + 10);
+                ctx.lineTo(alien.x + 5, alien.y);
+                ctx.moveTo(alien.x + alien.width - 10, alien.y + 10);
+                ctx.lineTo(alien.x + alien.width - 5, alien.y);
+                ctx.stroke();
+                
+                ctx.restore();
+            });
+            
+            // Draw particles
+            particles.forEach(particle => {
+                ctx.save();
+                ctx.fillStyle = particle.color;
+                ctx.globalAlpha = particle.life / 60;
+                ctx.shadowColor = particle.color;
+                ctx.shadowBlur = 10;
+                ctx.fillRect(particle.x, particle.y, 3, 3);
+                ctx.restore();
+            });
+        }
+        
+        // Update UI
+        function updateUI() {
+            document.getElementById('score').textContent = score;
+            document.getElementById('lives').textContent = lives;
+            
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('spaceInvadersHighScore', highScore);
+                document.getElementById('highScore').textContent = highScore;
+            }
+        }
+        
+        // End game
+        function endGame() {
+            gameOver = true;
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('finalHighScore').textContent = highScore;
+            document.getElementById('gameOverOverlay').style.display = 'block';
+        }
+        
+        // Restart game
+        function restartGame() {
+            gameOver = false;
+            score = 0;
+            lives = 3;
+            bullets = [];
+            alienBullets = [];
+            particles = [];
+            alienDirection = 1;
+            alienMoveTimer = 0;
+            alienMoveInterval = 30;
+            player.x = canvas.width / 2 - PLAYER_WIDTH / 2;
+            initAliens();
+            updateUI();
+            document.getElementById('gameOverOverlay').style.display = 'none';
+        }
+        
+        // Game loop
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // Start game
+        init();
+        gameLoop();
+    </script>
+</body>
+</html>
